@@ -1,33 +1,58 @@
-HELP.md
+# =========================
+# Maven / Java
+# =========================
 target/
-.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+*.class
+*.jar
+*.war
+*.ear
+*.iml
+*.log
 
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
-
-### IntelliJ IDEA ###
-.idea
+# =========================
+# IntelliJ IDEA
+# =========================
+.idea/
 *.iws
 *.iml
 *.ipr
+out/
 
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
+# =========================
+# Eclipse
+# =========================
+.metadata/
+*.tmp
+*.bak
+*.swp
+.project
+.classpath
+.settings/
 
-### VS Code ###
-.vscode/
+# =========================
+# OS / Misc
+# =========================
+.DS_Store
+Thumbs.db
+*.orig
+*.rej
+
+# =========================
+# Spring Boot / Config
+# =========================
+spring-boot-*.jar
+*.h2.db
+*.mv.db
+
+# =========================
+# Test / Coverage
+# =========================
+/target/test-classes/
+*.log
+jacoco.exec
+
+# =========================
+# Others
+# =========================
+*.iml
+*.idea/
