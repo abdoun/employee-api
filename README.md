@@ -120,19 +120,62 @@ mvn test
 
 | Method | Endpoint | Description |
 |--------|-----------|-------------|
+| GET    | `/` or `/health` | Status check: returns `{"status":"UP","message":"Employee API is running well","api":"/api/employees"}` |
 | GET    | /api/employees | Get all employees |
 | GET    | /api/employees/{id} | Get an employee by ID |
 | POST   | /api/employees | Create a new employee |
 | PUT    | /api/employees/{id} | Update an employee |
 | DELETE | /api/employees/{id} | Delete an employee |
 
-Example Request (POST):
+Opening `http://localhost:8086/` (or the server IP) now returns the JSON status message above instead of the Whitelabel 404 page. If you want to see employees, call `/api/employees`.
 
-{
-"name": "John Doe",
-"department": "Engineering",
-"salary": 75000
-}
+### Checking that the API is up
+
+```bash
+curl -i http://localhost:8086/
+# on the server: curl -i http://<server-ip>:8086/
+```
+
+Expected response:
+
+```json
+{"status":"UP","message":"Employee API is running well","api":"/api/employees"}
+```
+
+### Sending a POST request with curl
+
+POST needs two things:
+
+1. **Header** `-H "Content-Type: application/json"` — tells Spring the body is JSON.
+2. **Payload** `-d '{ ... }'` — JSON with `name`, `department`, and `salary`.
+
+`name` and `department` must not be blank, and `salary` must be a positive number.
+
+```bash
+curl -i -X POST http://localhost:8086/api/employees \
+  -H "Content-Type: application/json" \
+  -d '{"name":"John Doe","department":"Engineering","salary":75000}'
+```
+
+On the deployed server, replace `localhost` with the server IP or domain:
+
+```bash
+curl -i -X POST http://<server-ip>:8086/api/employees \
+  -H "Content-Type: application/json" \
+  -d '{"name":"John Doe","department":"Engineering","salary":75000}'
+```
+
+A successful call returns **HTTP 201 Created** and the saved employee, including its generated `id`:
+
+```json
+{"id":1,"name":"John Doe","department":"Engineering","salary":75000.0}
+```
+
+Then verify it was stored:
+
+```bash
+curl http://localhost:8086/api/employees
+```
 
 ---
 
