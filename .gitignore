@@ -56,3 +56,7 @@ jacoco.exec
 # =========================
 *.iml
 *.idea/
+
+# Docker / local secrets
+.env
+.env.docker

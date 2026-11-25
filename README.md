@@ -69,6 +69,47 @@ java -jar target/employee-api-0.0.1-SNAPSHOT.jar
 
 ---
 
+## 🐳 Docker
+
+The Compose stack builds the API and starts a MySQL 8 container for it.
+
+All runtime settings (including the database password) live in a gitignored `.env.docker` file — there are no secrets hardcoded in `docker-compose.yml`.
+
+```bash
+cp .env.docker.example .env.docker   # then edit .env.docker, especially MYSQL_ROOT_PASSWORD
+docker compose --env-file .env.docker up -d --build   # older installs: docker-compose --env-file .env.docker up -d --build
+```
+
+- API: http://localhost:8086/api/employees (host port controlled by `APP_PORT`)
+- MySQL: runs only on the internal Compose network as `db:3306` and is **not published on the host**, so it cannot clash with another MySQL container. DB `employee_db`, user `root`. For a DB shell use `docker exec -it employee-api-db mysql -uroot -p`.
+
+Stop with `docker compose --env-file .env.docker down`. Add `-v` to also delete the database volume.
+
+### Configuration (`.env.docker`)
+
+| Variable | Example value | Purpose |
+|----------|---------------|---------|
+| `APP_PORT` | `8086` | Host port mapped to the API (container port is always `8080`) |
+| `SERVER_PORT` | `8080` | Port the app listens on inside the container |
+| `MYSQL_DATABASE` | `employee_db` | Database created in the MySQL container |
+| `MYSQL_ROOT_PASSWORD` | `change-me` | MySQL root password; the app reuses this same value for `SPRING_DATASOURCE_PASSWORD` |
+| `SPRING_DATASOURCE_URL` | `jdbc:mysql://db:3306/employee_db?...` | JDBC URL used by the API |
+| `SPRING_DATASOURCE_USERNAME` | `root` | DB user used by the API |
+
+If you change `MYSQL_DATABASE`, update the database name in `SPRING_DATASOURCE_URL` as well.
+To use an external MySQL instead of the bundled one, point `SPRING_DATASOURCE_URL` at that server and run `docker compose --env-file .env.docker up -d --no-deps app`.
+
+### Debian 13 (Trixie) server
+
+1. Install Docker Engine and the Compose plugin (`docker compose version` should work).
+2. Copy this project to the server, create `.env.docker` from `.env.docker.example`, and set a strong `MYSQL_ROOT_PASSWORD`.
+3. Start it: `docker compose --env-file .env.docker up -d --build`.
+4. Open TCP port `8086` in your firewall / reverse proxy and browse to `http://<server-ip>:8086/api/employees`. No MySQL port needs to be opened or forwarded.
+
+The Docker images are self-contained, so the host only needs Docker — no JDK or Maven installation.
+
+---
+
 ## 🧪 Running Tests
 
 mvn test

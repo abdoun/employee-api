@@ -1,0 +1,39 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: employee-api-db
+    restart: unless-stopped
+    env_file:
+      - .env.docker
+    # Not published on the host: the app reaches MySQL over the Compose network as db:3306.
+    # This avoids clashing with any MySQL already listening on the host (e.g. port 3307).
+    # For host access use: docker exec -it employee-api-db mysql -uroot -p
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: employee-api:local
+    container_name: employee-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env.docker
+    environment:
+      # One source of truth: the API uses the same password as the MySQL container.
+      SPRING_DATASOURCE_PASSWORD: "${MYSQL_ROOT_PASSWORD}"
+    ports:
+      - "${APP_PORT:-8086}:8080"
+
+volumes:
+  mysql-data:
