@@ -104,19 +104,19 @@ java -jar target/employee-api-0.0.1-SNAPSHOT.jar
 
 The Compose stack builds the API and starts a MySQL 8 container for it.
 
-All runtime settings (including the database password) live in a gitignored `.env.docker` file — there are no secrets hardcoded in `docker-compose.yml`.
+All runtime settings (including the database password) live in a gitignored `.env` file — there are no secrets hardcoded in `docker-compose.yml`. Compose loads `.env` automatically, so a plain `docker compose up -d` works with no `--env-file` flag; this also suits Git-driven rebuilds that only run `docker compose up -d`. Keep `.env` in the project directory on the server: git updates leave it alone, but a fresh clone will not contain it, so create it from `.env.example` on a new machine.
 
 ```bash
-cp .env.docker.example .env.docker   # then edit .env.docker, especially MYSQL_ROOT_PASSWORD
-docker compose --env-file .env.docker up -d --build   # older installs: docker-compose --env-file .env.docker up -d --build
+cp .env.example .env   # then edit .env, especially MYSQL_ROOT_PASSWORD
+docker compose up -d --build   # older installs: docker-compose up -d --build
 ```
 
 - API: http://localhost:8086/api/employees (host port controlled by `APP_PORT`)
 - MySQL: runs only on the internal Compose network as `db:3306` and is **not published on the host**, so it cannot clash with another MySQL container. DB `employee_db`, user `root`. For a DB shell use `docker exec -it employee-api-db mysql -uroot -p`.
 
-Stop with `docker compose --env-file .env.docker down`. Add `-v` to also delete the database volume.
+Stop with `docker compose down`. Add `-v` to also delete the database volume.
 
-### Configuration (`.env.docker`)
+### Configuration (`.env`)
 
 | Variable | Example value | Purpose |
 |----------|---------------|---------|
@@ -129,13 +129,13 @@ Stop with `docker compose --env-file .env.docker down`. Add `-v` to also delete 
 | `JWT_SECRET` | `replace-with-a-long-random-secret-value` | Shared HS256 secret; must match the auth and authors backends |
 
 If you change `MYSQL_DATABASE`, update the database name in `SPRING_DATASOURCE_URL` as well.
-To use an external MySQL instead of the bundled one, point `SPRING_DATASOURCE_URL` at that server and run `docker compose --env-file .env.docker up -d --no-deps app`.
+To use an external MySQL instead of the bundled one, point `SPRING_DATASOURCE_URL` at that server and run `docker compose up -d --no-deps app`.
 
 ### Debian 13 (Trixie) server
 
 1. Install Docker Engine and the Compose plugin (`docker compose version` should work).
-2. Copy this project to the server, create `.env.docker` from `.env.docker.example`, and set a strong `MYSQL_ROOT_PASSWORD`.
-3. Start it: `docker compose --env-file .env.docker up -d --build`.
+2. Copy this project to the server, create `.env` from `.env.example`, and set a strong `MYSQL_ROOT_PASSWORD`.
+3. Start it: `docker compose up -d --build`.
 4. Open TCP port `8086` in your firewall / reverse proxy and browse to `http://<server-ip>:8086/api/employees`. No MySQL port needs to be opened or forwarded.
 
 The Docker images are self-contained, so the host only needs Docker — no JDK or Maven installation.

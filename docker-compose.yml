@@ -4,7 +4,7 @@ services:
     container_name: employee-api-db
     restart: unless-stopped
     env_file:
-      - .env.docker
+      - .env
     # Not published on the host: the app reaches MySQL over the Compose network as db:3306.
     # This avoids clashing with any MySQL already listening on the host (e.g. port 3307).
     # For host access use: docker exec -it employee-api-db mysql -uroot -p
@@ -28,7 +28,7 @@ services:
       db:
         condition: service_healthy
     env_file:
-      - .env.docker
+      - .env
     environment:
       # One source of truth: the API uses the same password as the MySQL container.
       SPRING_DATASOURCE_PASSWORD: "${MYSQL_ROOT_PASSWORD}"

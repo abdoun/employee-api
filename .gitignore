@@ -59,4 +59,3 @@ jacoco.exec
 
 # Docker / local secrets
 .env
-.env.docker
