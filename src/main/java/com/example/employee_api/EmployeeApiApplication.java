@@ -2,8 +2,10 @@ package com.example.employee_api;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
 
-@SpringBootApplication
+// No local user store: identity comes entirely from the verified JWT.
+@SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 public class EmployeeApiApplication {
 
 	public static void main(String[] args) {

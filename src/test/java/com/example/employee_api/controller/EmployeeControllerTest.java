@@ -1,13 +1,19 @@
 package com.example.employee_api.controller;
 
+import com.example.employee_api.JwtTestHelper;
 import com.example.employee_api.model.Employee;
 import com.example.employee_api.repository.EmployeeRepository;
+import com.example.employee_api.security.JwtAuthenticationFilter;
+import com.example.employee_api.security.SecurityConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -19,6 +25,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(EmployeeController.class)
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class})
+@ActiveProfiles("test")
 class EmployeeControllerTest {
 
     @Autowired
@@ -38,7 +46,8 @@ class EmployeeControllerTest {
                 new Employee(2L, "Bob", "IT", 60000)
         ));
 
-        mockMvc.perform(get("/api/employees"))
+        mockMvc.perform(get("/api/employees")
+                        .header(HttpHeaders.AUTHORIZATION, JwtTestHelper.bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].name").value("Alice"));
@@ -50,7 +59,8 @@ class EmployeeControllerTest {
         Employee employee = new Employee(1L, "Charlie", "Marketing", 80000);
         when(repository.findById(1L)).thenReturn(Optional.of(employee));
 
-        mockMvc.perform(get("/api/employees/1"))
+        mockMvc.perform(get("/api/employees/1")
+                        .header(HttpHeaders.AUTHORIZATION, JwtTestHelper.bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Charlie"))
                 .andExpect(jsonPath("$.department").value("Marketing"));
@@ -61,7 +71,8 @@ class EmployeeControllerTest {
     void shouldReturnNotFoundWhenEmployeeDoesNotExist() throws Exception {
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
-        mockMvc.perform(get("/api/employees/99"))
+        mockMvc.perform(get("/api/employees/99")
+                        .header(HttpHeaders.AUTHORIZATION, JwtTestHelper.bearer()))
                 .andExpect(status().isNotFound());
     }
 
@@ -73,6 +84,7 @@ class EmployeeControllerTest {
         when(repository.save(any(Employee.class))).thenReturn(saved);
 
         mockMvc.perform(post("/api/employees")
+                        .header(HttpHeaders.AUTHORIZATION, JwtTestHelper.bearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(employee)))
                 .andExpect(status().isCreated())
@@ -91,6 +103,7 @@ class EmployeeControllerTest {
         when(repository.save(any(Employee.class))).thenReturn(updated);
 
         mockMvc.perform(put("/api/employees/1")
+                        .header(HttpHeaders.AUTHORIZATION, JwtTestHelper.bearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(updated)))
                 .andExpect(status().isOk())
@@ -105,7 +118,8 @@ class EmployeeControllerTest {
         when(repository.findById(1L)).thenReturn(Optional.of(employee));
         doNothing().when(repository).delete(employee);
 
-        mockMvc.perform(delete("/api/employees/1"))
+        mockMvc.perform(delete("/api/employees/1")
+                        .header(HttpHeaders.AUTHORIZATION, JwtTestHelper.bearer()))
                 .andExpect(status().isNoContent());
     }
 
@@ -114,7 +128,30 @@ class EmployeeControllerTest {
     void shouldReturnNotFoundWhenDeletingNonexistentEmployee() throws Exception {
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
-        mockMvc.perform(delete("/api/employees/99"))
+        mockMvc.perform(delete("/api/employees/99")
+                        .header(HttpHeaders.AUTHORIZATION, JwtTestHelper.bearer()))
                 .andExpect(status().isNotFound());
+    }
+
+    // ✅ Unauthenticated requests are rejected with JSON 401
+    @Test
+    void shouldRejectRequestWithoutToken() throws Exception {
+        mockMvc.perform(get("/api/employees"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Unauthorized"));
+    }
+
+    @Test
+    void shouldRejectRequestWithInvalidToken() throws Exception {
+        mockMvc.perform(get("/api/employees")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void shouldRejectRequestWithExpiredToken() throws Exception {
+        mockMvc.perform(get("/api/employees")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + JwtTestHelper.expiredToken()))
+                .andExpect(status().isUnauthorized());
     }
 }

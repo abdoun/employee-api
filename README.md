@@ -8,6 +8,7 @@ This project demonstrates CRUD operations, JPA integration with MySQL, and testi
 ## 🚀 Features
 
 - Create, Read, Update, and Delete (CRUD) employees
+- JWT Bearer authentication on all `/api/employees` endpoints
 - RESTful endpoints using Spring Boot
 - JPA and Hibernate for ORM
 - MySQL database integration
@@ -23,6 +24,7 @@ employee-api/
 │   ├── main/
 │   │   ├── java/com/example/employee_api/
 │   │   │   ├── controller/EmployeeController.java
+│   │   │   ├── security/                 (JWT filter + security config)
 │   │   │   ├── model/Employee.java
 │   │   │   ├── repository/EmployeeRepository.java
 │   │   └── resources/
@@ -53,6 +55,35 @@ spring.datasource.username=root
 spring.datasource.password=yourpassword
 spring.jpa.hibernate.ddl-auto=update
 spring.jpa.show-sql=true
+
+Authentication additionally needs the shared HS256 secret (at least 32 bytes).
+It is read from the `JWT_SECRET` environment variable and must have the same
+value as `JWT_SECRET` in the auth backend (`user-auth-node-mysql`) and the
+Lumen authors backend:
+
+```bash
+export JWT_SECRET=<the same long random secret used by the other backends>
+```
+
+`application.properties` has a development-only placeholder default; always
+set `JWT_SECRET` in real deployments.
+
+---
+
+## 🔐 Authentication
+
+This API does not issue tokens. Log in at the auth backend
+(`POST http://localhost:3000/login` with `email` and `password`) to get a JWT,
+then send it on every `/api/employees` request:
+
+```
+Authorization: Bearer <jwt>
+```
+
+The signature and expiry are verified locally with the shared secret — there
+is no runtime call to the auth backend and no local user table. Requests with
+a missing, invalid or expired token get `401 Unauthorized` with
+`{"error":"Unauthorized"}`. `/` and `/health` remain public.
 
 ---
 
@@ -95,6 +126,7 @@ Stop with `docker compose --env-file .env.docker down`. Add `-v` to also delete 
 | `MYSQL_ROOT_PASSWORD` | `change-me` | MySQL root password; the app reuses this same value for `SPRING_DATASOURCE_PASSWORD` |
 | `SPRING_DATASOURCE_URL` | `jdbc:mysql://db:3306/employee_db?...` | JDBC URL used by the API |
 | `SPRING_DATASOURCE_USERNAME` | `root` | DB user used by the API |
+| `JWT_SECRET` | `replace-with-a-long-random-secret-value` | Shared HS256 secret; must match the auth and authors backends |
 
 If you change `MYSQL_DATABASE`, update the database name in `SPRING_DATASOURCE_URL` as well.
 To use an external MySQL instead of the bundled one, point `SPRING_DATASOURCE_URL` at that server and run `docker compose --env-file .env.docker up -d --no-deps app`.
@@ -120,12 +152,12 @@ mvn test
 
 | Method | Endpoint | Description |
 |--------|-----------|-------------|
-| GET    | `/` or `/health` | Status check: returns `{"status":"UP","message":"Employee API is running well","api":"/api/employees"}` |
-| GET    | /api/employees | Get all employees |
-| GET    | /api/employees/{id} | Get an employee by ID |
-| POST   | /api/employees | Create a new employee |
-| PUT    | /api/employees/{id} | Update an employee |
-| DELETE | /api/employees/{id} | Delete an employee |
+| GET    | `/` or `/health` | Public status check: returns `{"status":"UP","message":"Employee API is running well","api":"/api/employees"}` |
+| GET    | /api/employees | Get all employees (Bearer token required) |
+| GET    | /api/employees/{id} | Get an employee by ID (Bearer token required) |
+| POST   | /api/employees | Create a new employee (Bearer token required) |
+| PUT    | /api/employees/{id} | Update an employee (Bearer token required) |
+| DELETE | /api/employees/{id} | Delete an employee (Bearer token required) |
 
 Opening `http://localhost:8086/` (or the server IP) now returns the JSON status message above instead of the Whitelabel 404 page. If you want to see employees, call `/api/employees`.
 
@@ -144,15 +176,17 @@ Expected response:
 
 ### Sending a POST request with curl
 
-POST needs two things:
+POST needs three things:
 
-1. **Header** `-H "Content-Type: application/json"` — tells Spring the body is JSON.
-2. **Payload** `-d '{ ... }'` — JSON with `name`, `department`, and `salary`.
+1. **Header** `-H "Authorization: Bearer <jwt>"` — the token from the auth backend.
+2. **Header** `-H "Content-Type: application/json"` — tells Spring the body is JSON.
+3. **Payload** `-d '{ ... }'` — JSON with `name`, `department`, and `salary`.
 
 `name` and `department` must not be blank, and `salary` must be a positive number.
 
 ```bash
 curl -i -X POST http://localhost:8086/api/employees \
+  -H "Authorization: Bearer <jwt>" \
   -H "Content-Type: application/json" \
   -d '{"name":"John Doe","department":"Engineering","salary":75000}'
 ```
@@ -161,6 +195,7 @@ On the deployed server, replace `localhost` with the server IP or domain:
 
 ```bash
 curl -i -X POST http://<server-ip>:8086/api/employees \
+  -H "Authorization: Bearer <jwt>" \
   -H "Content-Type: application/json" \
   -d '{"name":"John Doe","department":"Engineering","salary":75000}'
 ```
@@ -174,7 +209,7 @@ A successful call returns **HTTP 201 Created** and the saved employee, including
 Then verify it was stored:
 
 ```bash
-curl http://localhost:8086/api/employees
+curl -H "Authorization: Bearer <jwt>" http://localhost:8086/api/employees
 ```
 
 ---
@@ -183,6 +218,7 @@ curl http://localhost:8086/api/employees
 
 - Spring Boot 3.3.5
 - Spring Data JPA
+- Spring Security + JJWT (HS256)
 - MySQL
 - Lombok
 - JUnit 5
